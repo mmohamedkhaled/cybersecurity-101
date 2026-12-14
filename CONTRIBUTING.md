@@ -37,11 +37,24 @@ Each module follows a few conventions — please match them:
   an `if __name__ == "__main__":` guard.
 - **A `run_tests()` function** using plain `assert` statements covering
   standard *and* edge cases. It prints `All <topic> tests passed.` on success.
+- **No interactive input.** `make test` runs every script unattended; take
+  user input from `sys.argv` instead of `input()`.
 - **Graceful optional-dependency handling.** If a script needs a third-party
-  package, import it lazily (inside a `try/except ImportError`) and print a
+  package, import it inside a `try/except ImportError` and print a
   `... skipped (missing dependency: X)` line that exits `0`, so the suite
-  stays green on a minimal install. (`rsa_encrypt_decrypt.py` is the one
-  exception and documents its hard dependency.)
+  stays green on a minimal install.
+- **Implement, don't wrap.** A script should build its algorithm itself;
+  a library may be used to *check* the result. A script that only shows how
+  to use a library is acceptable when that usage is the lesson (e.g.
+  constant-time MAC comparison). Its docstring must say "Library usage
+  example" right after the summary line and explain what the call hides.
+  Mark it 📚 in `README.md`.
+- **Name the weakness.** If the code is deliberately insecure (toy key sizes,
+  no padding, a fast hash), say so in the module docstring and name what real
+  systems use instead.
+- **Test against a reference where one exists**: published test vectors or
+  a worked example from a standard or textbook, not only round-trips.
+- **Deterministic tests.** Seed any randomness that an assertion depends on.
 
 ## Quality gates (CI runs these too)
 
@@ -61,8 +74,13 @@ everything at once with `make all`.
 - Keep PRs focused — one concept or fix per PR.
 - Fill in the pull-request template and link any related issue.
 
+## Adding a new script
+
+Also add it to the learning path in `README.md`, and to `requirements.txt` and
+the README's dependency table if it needs a new package.
+
 ## Reporting bugs
 
 Open a [GitHub Issue](https://github.com/mmohamedkhaled/cybersecurity-101/issues)
-using the Bug Report template. For security-sensitive matters, see
-[SECURITY.md](SECURITY.md) instead of opening a public issue.
+using the Bug Report template. See [SECURITY.md](SECURITY.md) for the rare
+case that needs private reporting.

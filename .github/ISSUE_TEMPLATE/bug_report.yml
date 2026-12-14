@@ -8,8 +8,9 @@ body:
       value: |
         Thanks for helping improve Cybersecurity 101!
 
-        **Security-sensitive problems must NOT be reported here.** Please use a
-        private [Security Advisory](../../security/advisories/new) instead — see
+        Wrong results, crashes and logic errors belong here. Only risks to people
+        using the repo (e.g. a compromised dependency or CI workflow) need a
+        private [Security Advisory](../../security/advisories/new); see
         [SECURITY.md](../../blob/main/SECURITY.md).
 
         Remember this is *educational* code: textbook RSA, ECB mode, small key

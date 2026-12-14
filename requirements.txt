@@ -1,28 +1,26 @@
-# Cybersecurity 101 — runtime dependencies
+# Cybersecurity 101 — optional dependencies
 #
-# Python 3.10+ required (uses PEP 604 `X | Y` annotations). Tested on 3.12.
-#
-# 27 of the 36 scripts run on the standard library alone. The other 9 use an
-# optional third-party package and degrade gracefully when it is missing — they
-# print a "... skipped (missing dependency: X)" line and exit 0 — EXCEPT
-# `rsa_encrypt_decrypt.py`, which imports `cryptography` at module level and
-# therefore needs it installed to run.
+# Python 3.10+ required. 25 of the 32 scripts use only the standard library.
+# The other 7 use the packages below; without them they print
+# "... skipped (missing dependency: X)" and exit 0.
 #
 # Install everything:    pip install -r requirements.txt
 # Install selectively:   pip install pycryptodome cryptography
 
-# --- AES examples ------------------------------------------------------------
-pycryptodome>=4.2.0        # aes_cbc.py, aes_ecb.py, aes_ecb_pattern_leak.py, aes_inverse_steps.py (demo)
-cryptography>=50.0.2        # rsa_encrypt_decrypt.py  (2048-bit OAEP RSA; hard dep for that file)
+# --- AES ----------------------------------------------------------------------
+pycryptodome>=4.2.0         # aes_cbc.py, aes_ecb_pattern_leak.py
 
-# --- AES S-box analysis & ECB visualisation ----------------------------------
-numpy>=2.2.6               # aes_ecb_pattern_leak.py
-scipy>=1.15.3               # aes_sbox_analysis.py    (chi-square uniformity test)
-matplotlib>=3.10.9           # aes_ecb_pattern_leak.py (writes ecb_pattern.png)
+# --- RSA with OAEP padding ----------------------------------------------------
+cryptography>=50.0.2        # rsa_encrypt_decrypt.py
 
-# --- Caesar ML experiments ---------------------------------------------------
+# --- S-box statistics & ECB visualisation -------------------------------------
+scipy>=1.15.3               # aes_sbox_analysis.py      (chi-square test)
+numpy>=2.2.6                # aes_ecb_pattern_leak.py   (image array)
+matplotlib>=3.10.9          # aes_ecb_pattern_leak.py   (writes ecb_pattern.png)
+
+# --- Caesar ML experiments ----------------------------------------------------
 scikit-learn>=1.7.2         # caesar_random_forest.py, caesar_ngram_model.py
 
-# --- Bloom filter demo -------------------------------------------------------
+# --- Bloom filter -------------------------------------------------------------
 mmh3>=5.3.1                 # bloom_filter.py
-bitarray>=3.12.3             # bloom_filter.py
+bitarray>=3.12.3            # bloom_filter.py

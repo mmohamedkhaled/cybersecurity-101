@@ -5,9 +5,6 @@ contact_links:
   - name: Security report (private)
     url: https://github.com/mmohamedkhaled/cybersecurity-101/security/advisories/new
     about: |
-      Found a correctness bug, crash, or logic error that is security-sensitive?
-      Report it privately via a Security Advisory instead of a public issue
-      (see SECURITY.md).
-  - name: Question or discussion
-    url: https://github.com/mmohamedkhaled/cybersecurity-101/discussions
-    about: Ask a learning question or start a discussion.
+      Only for risks to people using the repo (a compromised dependency, a
+      malicious CI change, a leaked credential). Wrong results and crashes are
+      ordinary bugs: use the Bug Report template. See SECURITY.md.

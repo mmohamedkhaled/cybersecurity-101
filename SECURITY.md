@@ -5,7 +5,8 @@
 This repository is a **learning lab**. The implementations (textbook RSA with
 no padding, single-iteration SHA-256 password hashing, ECB mode, toy key sizes,
 fixed Caesar shifts, etc.) are written to be **read and understood**, not to
-protect real data. Several files deliberately demonstrate known weaknesses.
+protect real data. Several files deliberately demonstrate known weaknesses, and
+their docstrings say so.
 
 **Do not use any code here to secure real systems, data, or communications.**
 
@@ -15,29 +16,26 @@ For production cryptography use vetted libraries such as
 for its *demos*), and follow current best practices (e.g. AEAD modes like
 AES-GCM, Argon2/bcrypt/scrypt for passwords, RSA-OAEP/PSS).
 
-## Reporting a vulnerability in this repository
+## Reporting problems
 
-Found a real bug — e.g. an incorrect result, a crash on valid input, or a logic
-error in an algorithm? Please report it **responsibly**:
+**Incorrect results, crashes and logic errors** are ordinary bugs. Nobody runs
+this code in production, so please open a public
+[issue](https://github.com/mmohamedkhaled/cybersecurity-101/issues) using the
+Bug Report template.
 
-1. **Do not open a public GitHub issue** for security-sensitive problems.
-2. Use GitHub's private reporting:
-   [**Report a vulnerability**](https://github.com/mmohamedkhaled/cybersecurity-101/security/advisories/new)
-   (Security → Advisories → New draft advisory), **or**
-3. Contact the maintainer privately via their GitHub profile.
+**Report privately** only if something could harm people who clone or
+contribute to the repo, e.g. a compromised dependency, a malicious change to
+the CI workflow, or a leaked credential. Use GitHub's
+[**private vulnerability reporting**](https://github.com/mmohamedkhaled/cybersecurity-101/security/advisories/new)
+(Security → Advisories → New draft advisory) and include:
 
-Please include:
-
-- The affected file and a minimal reproducer.
-- What you expected vs. what actually happened.
-- Your Python version and installed dependencies.
+- What you found and where (file, commit, or workflow).
+- How to reproduce it or why it is a risk.
+- Your Python version and installed dependencies, if relevant.
 
 You should get an acknowledgement within a few days.
 
 ## Scope
-
-In scope: correctness bugs, crashes on valid input, and clear logical errors in
-the implementations.
 
 Out of scope (these are **intentional** teaching demonstrations, not bugs):
 - Use of textbook/unpadded RSA, ECB mode, small key sizes, single-iteration

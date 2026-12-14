@@ -5,215 +5,143 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-A hands-on collection of small, self-contained Python implementations of
-classical and modern cryptography, error-detection, number-theory primitives,
-and applied networking maths — written for learning and light enough to read in
-one sitting.
+Small, self-contained Python scripts that implement the building blocks of
+security: classical ciphers, AES and RSA, hashing and MACs, error detection,
+the number theory underneath, and the arithmetic of TCP/IP. Each file teaches
+one idea and is short enough to read in one sitting.
 
-Every script is **import-safe** (no side effects on import) and ships with a
-built-in `run_tests()` you can execute directly:
+```console
+$ python3 diffie_hellman.py
+Public: p = 23, a = 5
+Alice sends A = a^x mod p = 8
+Bob sends   B = a^y mod p = 19
+Shared secret (Alice): 2
+Shared secret (Bob): 2
 
-```bash
-python3 caesar_cipher.py     # prints a short demo, then "All ... tests passed."
+All Diffie-Hellman tests passed.
 ```
 
-## Requirements
-
-- **Python 3.10+** (the code uses PEP 604 `X | Y` type hints; tested on 3.12).
-- **No dependencies for the core.** 27 of the 36 scripts run on the standard
-  library alone. The other 9 use optional third-party packages (see below).
+> [!WARNING]
+> **This is teaching code, not production cryptography.** Many files show a
+> weakness on purpose: textbook RSA without padding, ECB mode, toy key sizes,
+> fast password hashes. Each module's docstring says what is wrong and what real
+> systems use instead. See [`SECURITY.md`](SECURITY.md).
 
 ## Quick start
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/mmohamedkhaled/cybersecurity-101.git
 cd cybersecurity-101
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt     # optional: pulls in the AES / AI / Bloom extras
+python3 caesar_cipher.py          # any script: a short demo, then its self-tests
 ```
+
+That's all you need: **25 of the 32 scripts use only the standard library.**
+To run the other 7 as well, install the optional packages:
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Scripts never crash on a missing package. They print
+`... skipped (missing dependency: X)` and exit cleanly.
+
+Requires **Python 3.10+**.
+
+## Learning path
+
+Work through the levels in order; each builds on the one before.
+
+Almost every script implements its algorithm from scratch, because that is
+where the learning is. Four are marked 📚: there the point is to use a
+standard library *correctly*, as real code should. Each of those explains
+what the library call hides and links to the from-scratch version where one
+exists.
+
+### Level 1: Foundations
+| Script | What you'll learn |
+|--------|-------------------|
+| [`modular_arithmetic.py`](modular_arithmetic.py) | Remainders, modular `+` and `×`, and congruence: the arithmetic all public-key crypto lives in |
+| [`euler_totient.py`](euler_totient.py) | Euler's totient φ(n), which counts the integers coprime to n, the heart of RSA |
+| [`caesar_cipher.py`](caesar_cipher.py) | Shift letters to encrypt, then break the cipher by brute force and by "most common letter = e" |
+| [`xor_cipher.py`](xor_cipher.py) | XOR is its own inverse, so the same operation encrypts and decrypts |
+| [`xor_hash.py`](xor_hash.py) | A one-nibble XOR checksum, and why it is not a hash |
+| [`sha256.py`](sha256.py) 📚 | What a cryptographic hash guarantees: fixed size, the avalanche effect, official test vectors |
+| [`password_strength.py`](password_strength.py) | Rule-based password scoring, and why modern guidance distrusts it |
+
+### Level 2: Classic algorithms
+| Script | What you'll learn |
+|--------|-------------------|
+| [`modular_exponentiation.py`](modular_exponentiation.py) | Square-and-multiply: compute `bᵉ mod n` in one step per bit of `e` |
+| [`modular_inverse.py`](modular_inverse.py) | The extended Euclidean algorithm, used to find RSA's private exponent |
+| [`primitive_root.py`](primitive_root.py) | Generators of the multiplicative group, needed for Diffie-Hellman |
+| [`columnar_transposition.py`](columnar_transposition.py) | Encrypt and decrypt by reordering letters instead of replacing them |
+| [`playfair.py`](playfair.py) | Encrypt and decrypt letter *pairs* with a 5×5 keyword square |
+| [`caesar_frequency_attack.py`](caesar_frequency_attack.py) | A sturdier attack: score all 26 shifts against English letter statistics |
+| [`checksum.py`](checksum.py) | 4- and 8-bit Internet-style checksums, with a step-by-step addition table |
+| [`crc.py`](crc.py) | Cyclic redundancy checks: polynomial division over GF(2) |
+| [`salted_password_hash.py`](salted_password_hash.py) | What a salt does for stored passwords, and what it doesn't |
+| [`hmac_auth.py`](hmac_auth.py) 📚 | Message authentication: why HMAC rather than `hash(key + msg)`, and why compare in constant time |
+| [`tcp_math.py`](tcp_math.py) | TCP header size, handshake sequence numbers, port ranges, DNS TTL and spoofing odds |
+| [`subnet.py`](subnet.py) | Size and allocate aligned CIDR subnets for several sites |
+
+### Level 3: Public-key crypto, AES and experiments
+| Script | What you'll learn |
+|--------|-------------------|
+| [`diffie_hellman.py`](diffie_hellman.py) | Agree on a shared secret over a public channel |
+| [`rsa_keygen.py`](rsa_keygen.py) | Derive n, φ(n) and the key pair, then check they encrypt and decrypt |
+| [`rsa_modular_exponentiation.py`](rsa_modular_exponentiation.py) | The pencil-and-paper method for RSA decryption `M = Cᵈ mod n` |
+| [`rsa_signature.py`](rsa_signature.py) | Textbook RSA signatures, and how to forge one from two others |
+| [`rsa_hash_signature.py`](rsa_hash_signature.py) | Hash-then-sign with SHA-256 |
+| [`rsa_encrypt_decrypt.py`](rsa_encrypt_decrypt.py) 📚 | The production version of the RSA above: 2048-bit keys with OAEP padding *(needs `cryptography`)* |
+| [`aes_inverse_steps.py`](aes_inverse_steps.py) | One AES round by hand (SubBytes, ShiftRows, MixColumns, AddRoundKey) and its inverse, checked against FIPS-197 |
+| [`aes_sbox_analysis.py`](aes_sbox_analysis.py) | Build the AES S-box from its definition and test its output distribution *(chi-square needs `scipy`)* |
+| [`aes_cbc.py`](aes_cbc.py) 📚 | Using AES-CBC correctly: random key and IV, padding, and why CBC alone is not enough *(needs `pycryptodome`)* |
+| [`aes_ecb_pattern_leak.py`](aes_ecb_pattern_leak.py) | Why ECB leaks repeated blocks and CBC doesn't, with an optional image *(needs `pycryptodome`; image needs `matplotlib`, `numpy`)* |
+| [`bloom_filter.py`](bloom_filter.py) | Trade a small false-positive rate for a lot of memory *(needs `mmh3`, `bitarray`)* |
+| [`caesar_random_forest.py`](caesar_random_forest.py) | ML experiment: a random forest learns the Caesar shift on one sentence and fails on new ones *(needs `scikit-learn`)* |
+| [`caesar_ngram_model.py`](caesar_ngram_model.py) | ML experiment: the same with character n-grams, which generalise a little better *(needs `scikit-learn`)* |
+
+> [!TIP]
+> Run the two ML experiments right after `caesar_frequency_attack.py`. The
+> statistical attack needs no training data and breaks every test sentence. The
+> models are perfect on the sentence they were trained on and much worse on new
+> text: a compact lesson in overfitting.
 
 ## Optional dependencies
 
-Each entry is **optional** — install only the ones for the scripts you want to
-run. With the package absent, the affected script prints a
-`... skipped (missing dependency: X)` line and exits `0` instead of failing.
-
-| Package | Used by | Purpose |
-|---------|---------|---------|
-| `pycryptodome` | `aes_cbc`, `aes_ecb`, `aes_ecb_pattern_leak`, `aes_inverse_steps` *(demo only)* | Real AES encryption for the demos |
-| `cryptography` | `rsa_encrypt_decrypt` | 2048-bit OAEP RSA — **hard dependency** (imported at module level) |
-| `numpy` | `aes_ecb_pattern_leak` | Byte-array backing the visualisation |
-| `scipy` | `aes_sbox_analysis` | Chi-square uniformity test of the S-box |
-| `matplotlib` | `aes_ecb_pattern_leak` | Renders `ecb_pattern.png` |
-| `scikit-learn` | `caesar_random_forest`, `caesar_ngram_model` | RandomForest shift prediction |
-| `mmh3`, `bitarray` | `bloom_filter` | Hashing + bit array for the Bloom filter |
-
-## Learning Path (by difficulty)
-
-Work through these in order — each level builds on the one before. Files stay
-flat in the repo, so every one runs with `python3 <file>`.
-
-### Level 1 — Foundations (one concept, basic maths)
-- **`modulo.py`** — the remainder operator, the backbone of all crypto maths.
-- **`modular_arithmetic.py`** — add and multiply inside a finite ring (mod *n*).
-- **`modular_congruence.py`** — test equivalence classes: *a ≡ b (mod n)*.
-- **`euler_totient.py`** — count numbers coprime to *n* (Euler's totient), the basis of RSA.
-- **`caesar_cipher.py`** — shift letters, then break it with frequency analysis.
-- **`xor_cipher.py`** — see why XOR is its own inverse (a stream-cipher primitive).
-- **`xor_hash.py`** — build a trivial checksum-style hash from XOR.
-- **`sha256.py`** — use a real cryptographic hash (SHA-256).
-- **`password_strength.py`** — judge password strength with rule-based checks.
-
-### Level 2 — Classic algorithms (small state machines, multi-step)
-- **`modular_exponentiation.py`** — compute powers mod *n* step-by-step (fast reduction).
-- **`modular_inverse.py`** — find the modular inverse via the extended Euclidean algorithm.
-- **`primitive_root.py`** — detect generators of a multiplicative group.
-- **`columnar_transposition.py`** — encrypt by rearranging columns (transposition).
-- **`playfair.py`** — use a 5×5 keyword matrix for digraph substitution.
-- **`checksum.py`** — generate and validate 4-/8-bit Internet-style checksums.
-- **`crc.py`** — detect errors with polynomial (mod-2) division.
-- **`salted_password_hash.py`** — store passwords safely with a per-user salt.
-- **`hmac_auth.py`** — authenticate messages with HMAC + timing-safe verification.
-- **`tcp_math.py`** — apply the arithmetic behind TCP/IP (headers, ports, DNS TTL).
-- **`subnet.py`** — size and allocate CIDR subnets for a network.
-- **`caesar_frequency_attack.py`** — crack Caesar automatically using English letter frequencies.
-
-### Level 3 — Public-key, AES & applied ML
-- **`diffie_hellman.py`** — agree on a shared secret over an open channel.
-- **`rsa_modular_exponentiation.py`** — perform modular exponentiation *m = c^d mod n* with a trace.
-- **`rsa_keygen.py`** — derive *n*, *φ(n)*, and the public/private key pair.
-- **`rsa_signature.py`** — sign and verify messages with RSA.
-- **`rsa_hash_signature.py`** — sign a SHA-256 digest for integrity + authenticity.
-- **`rsa_encrypt_decrypt.py`** — use the `cryptography` library for real RSA encrypt/decrypt.
-- **`aes_cbc.py`** — encrypt with AES-CBC (random key + IV).
-- **`aes_ecb.py`** — see AES in its simplest form (ECB).
-- **`aes_inverse_steps.py`** — walk the AES round transforms and their inverses by hand.
-- **`aes_sbox_analysis.py`** — inspect the AES S-box and test its uniformity (chi-square).
-- **`aes_subbytes.py`** — apply SubBytes and its inverse on a 4×4 state.
-- **`aes_ecb_pattern_leak.py`** — visualise why ECB leaks plaintext patterns.
-- **`bloom_filter.py`** — trade correctness for space with a probabilistic set.
-- **`caesar_random_forest.py`** — train a model to predict the Caesar shift from letter frequencies.
-- **`caesar_ngram_model.py`** — crack Caesar with char n-grams + RandomForest.
-
-## What's inside
-
-### Classical ciphers
-| File | Description |
-|------|-------------|
-| `caesar_cipher.py` | Caesar shift cipher + single-letter frequency-analysis attack |
-| `columnar_transposition.py` | Columnar transposition cipher |
-| `playfair.py` | Playfair 5x5 keyword cipher |
-| `xor_cipher.py` | Single-byte XOR stream cipher |
-
-### Modern symmetric encryption (AES)
-| File | Description |
-|------|-------------|
-| `aes_cbc.py` | AES-CBC encrypt/decrypt with random key + IV *(needs pycryptodome)* |
-| `aes_ecb.py` | Minimal AES-ECB demo *(needs pycryptodome)* |
-| `aes_ecb_pattern_leak.py` | Visualises the ECB "pattern leak" weakness *(needs pycryptodome, matplotlib)* |
-| `aes_inverse_steps.py` | Forward + inverse AES round transforms (SubBytes, ShiftRows, MixColumns) worked by hand |
-| `aes_sbox_analysis.py` | AES SubBytes + chi-square uniformity test *(needs scipy)* |
-| `aes_subbytes.py` | SubBytes / inverse-SubBytes on a 4x4 state (standard generated AES S-box) |
-
-### Asymmetric crypto & key exchange
-| File | Description |
-|------|-------------|
-| `rsa_modular_exponentiation.py` | Verbose modular exponentiation `m = c^d mod n` |
-| `rsa_keygen.py` | RSA key derivation: `n`, `phi(n)`, public/private keys |
-| `rsa_signature.py` | RSA sign + verify, plus valid `e` enumeration |
-| `rsa_hash_signature.py` | RSA signature over a SHA-256 digest |
-| `diffie_hellman.py` | Diffie-Hellman shared-secret agreement |
-| `rsa_encrypt_decrypt.py` | Real RSA encrypt/decrypt via `cryptography` *(needs cryptography)* |
-
-### Hashing, MAC & passwords
-| File | Description |
-|------|-------------|
-| `sha256.py` | SHA-256 digest wrapper |
-| `hmac_auth.py` | HMAC-SHA256 generation + timing-safe verification |
-| `salted_password_hash.py` | Salted password hashing with a `verify_password` helper |
-| `xor_hash.py` | Simple bit-by-bit XOR hash with a trace |
-| `bloom_filter.py` | Probabilistic Bloom filter with false-positive simulation *(needs mmh3, bitarray)* |
-| `password_strength.py` | Rule-based password strength scorer |
-
-### Error detection
-| File | Description |
-|------|-------------|
-| `checksum.py` | 4- and 8-bit Internet-style checksum (generate + validate) |
-| `crc.py` | Cyclic Redundancy Code generator + validator, any polynomial |
-
-### Number theory
-| File | Description |
-|------|-------------|
-| `modulo.py` | Basic modulo |
-| `modular_arithmetic.py` | Modular addition and multiplication |
-| `modular_exponentiation.py` | Step-by-step modular exponentiation |
-| `modular_congruence.py` | Congruence test `a ≡ b (mod n)` |
-| `euler_totient.py` | Euler's totient `phi(n)` with its coprime list |
-| `modular_inverse.py` | Extended Euclidean algorithm → modular inverse |
-| `primitive_root.py` | Primitive-root detection and enumeration |
-
-### Networking maths
-| File | Description |
-|------|-------------|
-| `subnet.py` | CIDR subnet sizing + multi-location allocation |
-| `tcp_math.py` | TCP header/handshake maths, port classification, DNS TTL/birthday-attack |
-
-### AI vs. crypto (experiments)
-| File | Description |
-|------|-------------|
-| `caesar_frequency_attack.py` | Break Caesar via English letter-frequency scoring |
-| `caesar_random_forest.py` | RandomForest learns the Caesar shift *(needs scikit-learn)* |
-| `caesar_ngram_model.py` | Char n-gram + RandomForest Caesar cracker *(needs scikit-learn)* |
+| Package | Used by |
+|---------|---------|
+| `pycryptodome` | `aes_cbc.py`, `aes_ecb_pattern_leak.py` |
+| `cryptography` | `rsa_encrypt_decrypt.py` |
+| `scipy` | `aes_sbox_analysis.py` (chi-square test only) |
+| `numpy`, `matplotlib` | `aes_ecb_pattern_leak.py` (saves `ecb_pattern.png`) |
+| `scikit-learn` | `caesar_random_forest.py`, `caesar_ngram_model.py` |
+| `mmh3`, `bitarray` | `bloom_filter.py` |
 
 ## Testing
 
-Each module ends with a `run_tests()` function (plain `assert`s, no test
-framework required). Run a single file:
+Every script ends with a `run_tests()` function made of plain `assert`s, and
+runs it when executed, so `python3 crc.py` both demonstrates and tests CRC.
+Where a published reference exists, the tests check against it: SHA-256 test
+vectors, the FIPS-197 AES example, and the classic Playfair example.
 
 ```bash
-python3 crc.py
+make test     # run every script's self-tests
+make all      # ruff + mypy + tests (what CI runs)
+make help     # list all targets
 ```
 
-Or run the whole suite at once:
-
-```bash
-for f in *.py; do echo "== $f =="; python3 "$f" | tail -n 1; done
-```
-
-Most files whose optional dependency is missing print a
-`... skipped (missing dependency: X)` line and exit `0`. The single exception
-is `rsa_encrypt_decrypt.py`, which imports `cryptography` at module level and
-needs that package installed to run.
-
-## Status
-
-All 36 scripts pass their built-in test suites (with the optional packages
-from `requirements.txt` installed). On a minimal install every affected file
-skips gracefully except `rsa_encrypt_decrypt.py`, which needs `cryptography`
-installed to run.
-
-## Layout notes
-
-- Filenames use `snake_case`; demo/test code is always guarded by
-  `if __name__ == "__main__":`.
+CI runs the suite on Python 3.10, 3.11 and 3.12 with all optional packages
+installed.
 
 ## Contributing
 
-Contributions are welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) for
-the conventions every module follows (Google-style docstrings, type hints, an
-`assert`-based `run_tests()` suite, and graceful optional-dependency handling).
-This repo follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md).
-
-Quick checks before opening a PR:
-
-```bash
-make all      # ruff + mypy + every module's run_tests()
-```
+Contributions are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) for
+the conventions each script follows, and the
+[Code of Conduct](CODE_OF_CONDUCT.md). Found an incorrect result? Open an
+[issue](https://github.com/mmohamedkhaled/cybersecurity-101/issues).
 
 ## License
 
-Released under the [MIT License](LICENSE) — © 2026 mmohamedkhaled.
-
-If you find a real bug or logic error, please report it **privately** via a
-[Security Advisory](https://github.com/mmohamedkhaled/cybersecurity-101/security/advisories/new)
-(see [`SECURITY.md`](SECURITY.md)) rather than a public issue.
+[MIT](LICENSE) © 2026 mmohamedkhaled
