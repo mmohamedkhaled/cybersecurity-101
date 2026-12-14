@@ -1,4 +1,13 @@
-"""Caesar cipher utilities: encryption/decryption and frequency-analysis attack."""
+"""Caesar cipher: encryption, decryption and a one-line frequency attack.
+
+Each letter is rotated a fixed number of places through the alphabet. With only
+26 possible keys the cipher falls to brute force (the demo prints every shift)
+or to frequency analysis: in English text the most common letter is usually
+``e``, so the most common ciphertext letter reveals the shift.
+
+That shortcut fails on short or unusual text; ``caesar_frequency_attack.py``
+shows a sturdier attack that scores all 26 shifts against English statistics.
+"""
 
 import string
 from collections import Counter
@@ -77,13 +86,26 @@ def run_tests() -> None:
     # A full-alphabet shift is a no-op; anything beyond wraps
     assert caesar_cipher("abc", ALPHABET_SIZE) == "abc", "shift == size must be no-op"
     assert caesar_cipher("a", ALPHABET_SIZE + 1) == "b", "shift > size must wrap"
-    # Edge case: empty input
+    # Very large and negative shifts reduce modulo the alphabet size
+    assert caesar_cipher("abc", 2 * ALPHABET_SIZE + 3) == "def"
+    assert caesar_cipher("a", -1) == "z"
+    for shift in range(-50, 51):
+        assert caesar_cipher(caesar_cipher(original, shift), -shift) == original
+    # Edge cases: empty input and input with no letters
     assert caesar_cipher("", 5) == "", "empty string failed"
+    assert caesar_cipher("He's 100% OK.", 5) == "Mj'x 100% TP."
+    assert caesar_cipher("123!@#", 4) == "123!@#"
 
-    # Frequency analysis on text where 'e' is clearly dominant (shift 3)
+    # Frequency analysis on text where 'e' is clearly dominant, for every key
     plain = "we need these green trees near the deep sea here please"
-    assert frequency_analysis_decrypt(caesar_cipher(plain, 3)) == plain, \
-        "frequency analysis failed"
+    for shift in range(1, ALPHABET_SIZE):
+        assert frequency_analysis_decrypt(caesar_cipher(plain, shift)) == plain, \
+            f"frequency analysis failed for shift {shift}"
+    try:
+        frequency_analysis_decrypt("1234 !!!")
+        raise AssertionError("expected ValueError when ciphertext has no letters")
+    except ValueError:
+        pass
     print("All Caesar cipher tests passed.")
 
 

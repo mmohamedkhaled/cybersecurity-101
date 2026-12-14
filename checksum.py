@@ -134,6 +134,9 @@ def run_tests() -> None:
     assert checksum("12345", bits=4, verbose=False) == "1", "4-bit known value mismatch"
     assert checksum("C8C093", bits=8, verbose=False) == "E5", "8-bit known value mismatch"
 
+    assert checksum("0000", bits=4, verbose=False) == "0", "all-zero input"
+    assert checksum("FF", bits=4, verbose=False) == "2", "overflowing sum"
+
     # Known-intact messages validate as valid
     assert validate_checksum("D54B87", bits=4, verbose=False) is True, "4-bit valid case failed"
     assert validate_checksum("12345678EC", bits=8, verbose=False) is True, "8-bit valid case failed"
@@ -150,18 +153,24 @@ def run_tests() -> None:
     assert validate_checksum(valid4[:-1] + flipped, bits=4, verbose=False) is False, \
         "corruption not detected"
 
+    full8 = msg8 + checksum(msg8, bits=8, verbose=False)
+    flipped8 = full8[:-2] + format(int(full8[-2:], 16) ^ 0x01, "02X")
+    assert validate_checksum(flipped8, bits=8, verbose=False) is False, \
+        "8-bit single-bit flip not detected"
+
     # Invalid arguments raise ValueError
-    for bad_bits in (0, 5, 16):
+    for fn in (checksum, validate_checksum):
+        for bad_bits in (0, 5, 16):
+            try:
+                fn("1234", bits=bad_bits, verbose=False)
+                raise AssertionError(f"{fn.__name__}: expected ValueError for bits={bad_bits}")
+            except ValueError:
+                pass
         try:
-            checksum("1234", bits=bad_bits)
-            raise AssertionError(f"expected ValueError for bits={bad_bits}")
+            fn("", bits=4, verbose=False)
+            raise AssertionError(f"{fn.__name__}: expected ValueError for empty message")
         except ValueError:
             pass
-    try:
-        checksum("", bits=4)
-        raise AssertionError("expected ValueError for empty message")
-    except ValueError:
-        pass
 
     print("All checksum tests passed.")
 
