@@ -1,22 +1,17 @@
 """AES round transformations and their inverses, worked by hand.
 
-Demonstrates the four AES round operations -- SubBytes, ShiftRows, MixColumns,
-AddRoundKey -- together with their exact inverses, on a 4x4 state. Because each
-inverse is correct over GF(2^8), applying a forward round and then the inverse
-round recovers the original state. The state is stored row-major for clarity
-(the transforms are self-consistent, which is what the round-trip tests check).
+Implements the four AES round operations -- SubBytes, ShiftRows, MixColumns and
+AddRoundKey -- plus their exact inverses, on the 4x4 byte *state* defined in
+FIPS-197. The S-box is generated from its definition (multiplicative inverse in
+GF(2^8) followed by an affine map) rather than pasted in as a table.
 
-``pycryptodome`` is used only for an optional real-encryption comparison in the
-``__main__`` demo; the tests themselves are pure standard library.
+The tests check the transforms against the worked example in FIPS-197
+Appendix B (round 1), and check that every inverse undoes its forward step.
+Key expansion and the full 10-round cipher are left out to keep the file short;
+see ``aes_cbc.py`` for real AES through a library.
+
+Pure standard library.
 """
-
-try:
-    from Crypto.Cipher import AES
-    from Crypto.Random import get_random_bytes
-    from Crypto.Util.Padding import pad
-    PYCRYPTODOME_AVAILABLE = True
-except ImportError:
-    PYCRYPTODOME_AVAILABLE = False
 
 
 State = list[list[int]]
@@ -73,21 +68,24 @@ for _i, _v in enumerate(S_BOX):
 
 
 def text_to_state(text: str) -> State:
-    """Convert a 16-character block into a 4x4 state matrix of byte values.
+    """Load a 16-character ASCII block into a 4x4 state, column by column.
+
+    FIPS-197 fills the state column-major: input byte ``i`` lands at
+    ``state[i % 4][i // 4]``.
 
     Args:
-        text: Exactly 16 characters representing one AES block.
+        text: Exactly 16 ASCII characters representing one AES block.
 
     Returns:
-        A 4x4 list of lists of integer byte values.
+        A 4x4 list of lists of integer byte values, indexed ``state[row][col]``.
 
     Raises:
-        ValueError: If ``text`` is not exactly 16 characters long.
+        ValueError: If ``text`` is not exactly 16 ASCII characters.
     """
-    if len(text) != AES_BLOCK_BYTES:
-        raise ValueError("a single AES state requires exactly 16 characters")
-    rows = [text[i:i + 4] for i in range(0, AES_BLOCK_BYTES, 4)]
-    return [[ord(char) for char in row] for row in rows]
+    data = text.encode("ascii")
+    if len(data) != AES_BLOCK_BYTES:
+        raise ValueError("a single AES state requires exactly 16 ASCII characters")
+    return [[data[row + 4 * col] for col in range(4)] for row in range(4)]
 
 
 def sub_bytes(state: State) -> State:
@@ -183,38 +181,74 @@ def inverse_round(state: State, key: State) -> State:
     return state
 
 
+def _hex_state(rows: list[str]) -> State:
+    """Parse four rows of space-separated hex bytes into a state."""
+    return [[int(byte, 16) for byte in row.split()] for row in rows]
+
+
+def format_state(state: State) -> str:
+    """Return ``state`` as four lines of hex bytes, as printed in FIPS-197."""
+    return "\n".join(" ".join(f"{byte:02x}" for byte in row) for row in state)
+
+
+# FIPS-197 Appendix B, round 1: start-of-round state, round key and the
+# expected state after each step.
+FIPS_ROUND1_START = _hex_state(["19 a0 9a e9", "3d f4 c6 f8", "e3 e2 8d 48", "be 2b 2a 08"])
+FIPS_ROUND1_KEY = _hex_state(["a0 88 23 2a", "fa 54 a3 6c", "fe 2c 39 76", "17 b1 39 05"])
+FIPS_AFTER_SUB_BYTES = _hex_state(["d4 e0 b8 1e", "27 bf b4 41", "11 98 5d 52", "ae f1 e5 30"])
+FIPS_AFTER_SHIFT_ROWS = _hex_state(["d4 e0 b8 1e", "bf b4 41 27", "5d 52 11 98", "30 ae f1 e5"])
+FIPS_AFTER_MIX_COLUMNS = _hex_state(["04 e0 48 28", "66 cb f8 06", "81 19 d3 26", "e5 9a 7a 4c"])
+FIPS_ROUND1_END = _hex_state(["a4 68 6b 02", "9c 9f 5b 6a", "7f 35 ea 50", "f2 2b 43 49"])
+
+
 def run_tests() -> None:
-    """Verify every inverse transform undoes its forward counterpart."""
+    """Check against FIPS-197 and verify every inverse undoes its forward step."""
     assert S_BOX[0x00] == 0x63, "S-box[0x00] should be 0x63"
     assert S_BOX[0x10] == 0xCA, "S-box[0x10] should be 0xCA"
+    assert sorted(S_BOX) == list(range(256)), "S-box must be a permutation"
+    assert all(INV_S_BOX[S_BOX[b]] == b for b in range(256))
 
-    state: State = [
-        [0x32, 0x88, 0x31, 0xE0],
-        [0x43, 0x5A, 0x31, 0x37],
-        [0xF6, 0x30, 0x98, 0x07],
-        [0xA8, 0x8D, 0xA2, 0x34],
-    ]
-    key: State = [
-        [0x2B, 0x28, 0xAB, 0x09],
-        [0x7E, 0xAE, 0xF7, 0xCF],
-        [0x15, 0xD2, 0x15, 0x4F],
-        [0x16, 0xA6, 0x88, 0x3C],
-    ]
+    # Known-answer test: FIPS-197 Appendix B, round 1.
+    state = sub_bytes(FIPS_ROUND1_START)
+    assert state == FIPS_AFTER_SUB_BYTES, "SubBytes disagrees with FIPS-197"
+    state = shift_rows(state)
+    assert state == FIPS_AFTER_SHIFT_ROWS, "ShiftRows disagrees with FIPS-197"
+    state = mix_columns(state)
+    assert state == FIPS_AFTER_MIX_COLUMNS, "MixColumns disagrees with FIPS-197"
+    state = add_round_key(state, FIPS_ROUND1_KEY)
+    assert state == FIPS_ROUND1_END, "AddRoundKey disagrees with FIPS-197"
+    assert forward_round(FIPS_ROUND1_START, FIPS_ROUND1_KEY) == FIPS_ROUND1_END
 
-    assert inverse_sub_bytes(sub_bytes(state)) == state, "SubBytes round-trip failed"
-    assert inverse_shift_rows(shift_rows(state)) == state, "ShiftRows round-trip failed"
-    assert inverse_mix_columns(mix_columns(state)) == state, "MixColumns round-trip failed"
-    assert inverse_round(forward_round(state, key), key) == state, "full round-trip failed"
+    # Every inverse undoes its forward step.
+    s = FIPS_ROUND1_START
+    assert inverse_sub_bytes(sub_bytes(s)) == s, "SubBytes round-trip failed"
+    assert inverse_shift_rows(shift_rows(s)) == s, "ShiftRows round-trip failed"
+    assert inverse_mix_columns(mix_columns(s)) == s, "MixColumns round-trip failed"
+    assert inverse_round(FIPS_ROUND1_END, FIPS_ROUND1_KEY) == s, "round inverse failed"
+
+    # Column-major loading, as in FIPS-197 section 3.4.
+    loaded = text_to_state("ABCDEFGHIJKLMNOP")
+    assert loaded[0] == [ord("A"), ord("E"), ord("I"), ord("M")]
+    try:
+        text_to_state("too short")
+        raise AssertionError("text_to_state should reject non-16-byte input")
+    except ValueError:
+        pass
+
     print("All AES inverse-step tests passed.")
 
 
 if __name__ == "__main__":
-    if PYCRYPTODOME_AVAILABLE:
-        key_bytes = get_random_bytes(AES_BLOCK_BYTES)
-        plaintext = "HelloAES1234567"
-        ciphertext = AES.new(key_bytes, AES.MODE_ECB).encrypt(pad(plaintext.encode(), AES.block_size))
-        print(f"Real AES-ECB encryption of {plaintext!r} (hex): {ciphertext.hex()}")
-        print("The hand-worked inverse transforms above are tested for self-consistency.")
-    else:
-        print("pycryptodome demo skipped (missing dependency); running self-tests only.")
+    print("FIPS-197 Appendix B, round 1\n")
+    print(f"Start of round:\n{format_state(FIPS_ROUND1_START)}\n")
+    state = sub_bytes(FIPS_ROUND1_START)
+    print(f"After SubBytes:\n{format_state(state)}\n")
+    state = shift_rows(state)
+    print(f"After ShiftRows:\n{format_state(state)}\n")
+    state = mix_columns(state)
+    print(f"After MixColumns:\n{format_state(state)}\n")
+    state = add_round_key(state, FIPS_ROUND1_KEY)
+    print(f"After AddRoundKey:\n{format_state(state)}\n")
+    recovered = inverse_round(state, FIPS_ROUND1_KEY)
+    print(f"Inverse round recovers the start state: {recovered == FIPS_ROUND1_START}\n")
     run_tests()

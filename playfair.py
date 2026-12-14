@@ -1,8 +1,13 @@
-"""Playfair cipher implementation.
+"""Playfair cipher: encryption and decryption.
 
 Builds a 5x5 key-square from a keyword (merging the letter 'J' into
 'I') and encrypts plaintext bigrams using the classical same-row,
-same-column, and rectangle substitution rules.
+same-column, and rectangle substitution rules. Decryption applies the
+same rules in reverse (move left/up instead of right/down).
+
+Because it substitutes *pairs* of letters, Playfair flattens single-letter
+frequencies, which defeats the simple attack used on Caesar. It still falls to
+bigram frequency analysis.
 """
 
 
@@ -99,16 +104,21 @@ def process_plaintext(text: str) -> list[str]:
     return bigrams
 
 
-def encrypt_bigram(matrix: list[list[str]], bigram: str) -> str:
-    """Encrypt a single two-character ``bigram`` using ``matrix``.
+def encrypt_bigram(matrix: list[list[str]], bigram: str, direction: int = 1) -> str:
+    """Encrypt (or, with ``direction=-1``, decrypt) a two-letter ``bigram``.
 
     Args:
         matrix: A Playfair key-square produced by ``build_playfair_matrix``.
         bigram: A two-character string of uppercase letters.
+        direction: ``1`` to encrypt (move right/down), ``-1`` to decrypt
+            (move left/up). The rectangle rule is its own inverse.
 
     Returns:
-        The encrypted two-character bigram, applying the same-row,
+        The transformed two-character bigram, applying the same-row,
         same-column, or rectangle rule as appropriate.
+
+    Raises:
+        ValueError: If a letter is not in the key-square.
     """
     a, b = bigram[0], bigram[1]
     pos1 = find_position(matrix, a)
@@ -120,10 +130,11 @@ def encrypt_bigram(matrix: list[list[str]], bigram: str) -> str:
     row1, col1 = pos1
     row2, col2 = pos2
 
+    step = direction
     if row1 == row2:
-        return matrix[row1][(col1 + 1) % MATRIX_SIZE] + matrix[row2][(col2 + 1) % MATRIX_SIZE]
+        return matrix[row1][(col1 + step) % MATRIX_SIZE] + matrix[row2][(col2 + step) % MATRIX_SIZE]
     if col1 == col2:
-        return matrix[(row1 + 1) % MATRIX_SIZE][col1] + matrix[(row2 + 1) % MATRIX_SIZE][col2]
+        return matrix[(row1 + step) % MATRIX_SIZE][col1] + matrix[(row2 + step) % MATRIX_SIZE][col2]
     return matrix[row1][col2] + matrix[row2][col1]
 
 
@@ -141,6 +152,28 @@ def playfair_encrypt(keyword: str, message: str) -> str:
     bigrams = process_plaintext(message)
     encrypted = [encrypt_bigram(matrix, pair) for pair in bigrams]
     return " ".join(encrypted)
+
+
+def playfair_decrypt(keyword: str, ciphertext: str) -> str:
+    """Decrypt Playfair ``ciphertext`` produced with ``keyword``.
+
+    Args:
+        keyword: The keyword used to build the Playfair key-square.
+        ciphertext: Bigrams, optionally space-separated (e.g. ``"BM OD"``).
+
+    Returns:
+        The plaintext as space-separated bigrams. Filler ``X`` letters
+        and the I/J merge cannot be undone automatically.
+
+    Raises:
+        ValueError: If the ciphertext has an odd number of letters.
+    """
+    matrix = build_playfair_matrix(keyword)
+    letters = "".join(ch for ch in ciphertext.upper() if ch.isalpha())
+    if not letters or len(letters) % 2:
+        raise ValueError("ciphertext must contain a non-zero, even number of letters")
+    pairs = [letters[i : i + 2] for i in range(0, len(letters), 2)]
+    return " ".join(encrypt_bigram(matrix, pair, direction=-1) for pair in pairs)
 
 
 def run_tests() -> None:
@@ -177,6 +210,25 @@ def run_tests() -> None:
     ciphertext = playfair_encrypt("KEYWORD", "HELLO")
     assert all(len(pair) == 2 for pair in ciphertext.split())
 
+    # Classic published example (keyword PLAYFAIR EXAMPLE).
+    wiki = playfair_encrypt("PLAYFAIR EXAMPLE", "Hide the gold in the tree stump")
+    assert wiki == "BM OD ZB XD NA BE KU DM UI XM MO UV IF"
+    assert playfair_decrypt("PLAYFAIR EXAMPLE", wiki) == "HI DE TH EG OL DI NT HE TR EX ES TU MP"
+
+    # Decryption inverts every rule, including wrap-around.
+    assert encrypt_bigram(controlled, "BC", direction=-1) == "AB"
+    assert encrypt_bigram(controlled, "EA", direction=-1) == "DE"
+    assert encrypt_bigram(controlled, "FQ", direction=-1) == "AL"
+    assert encrypt_bigram(controlled, "AV", direction=-1) == "VQ"
+    for word in ("HELLO", "BALLOON", "CRYPTOGRAPHY"):
+        encrypted = playfair_encrypt("MONARCHY", word)
+        assert playfair_decrypt("MONARCHY", encrypted) == " ".join(process_plaintext(word))
+    try:
+        playfair_decrypt("KEY", "ABC")
+        raise AssertionError("odd-length ciphertext should raise ValueError")
+    except ValueError:
+        pass
+
     try:
         build_playfair_matrix("123")
     except ValueError:
@@ -200,5 +252,7 @@ if __name__ == "__main__":
     print("Playfair Matrix:")
     for row in build_playfair_matrix(demo_keyword):
         print(row)
-    print("Encrypted Message:", playfair_encrypt(demo_keyword, demo_message))
+    encrypted = playfair_encrypt(demo_keyword, demo_message)
+    print("Encrypted Message:", encrypted)
+    print("Decrypted Message:", playfair_decrypt(demo_keyword, encrypted))
     run_tests()

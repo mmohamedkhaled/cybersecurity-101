@@ -1,8 +1,15 @@
 """Hash passwords with a per-user random salt.
 
-A fresh 16-byte salt is generated per password so that identical passwords hash
-to different values, defeating rainbow-table and duplicate-detection attacks.
-The salt is returned in hex alongside the SHA-256 hex digest for storage.
+A fresh 16-byte salt is generated per password, so identical passwords hash to
+different values. That defeats precomputed rainbow tables and hides which users
+share a password. The salt is not secret; it is stored in hex next to the
+SHA-256 digest. Verification compares digests in constant time.
+
+What salting does *not* fix: SHA-256 is designed to be fast, and a GPU can try
+billions of guesses per second against a single stolen salt+hash. Real systems
+use a deliberately slow, memory-hard function: Argon2id, scrypt
+(``hashlib.scrypt``) or bcrypt, or at least PBKDF2 with a high iteration count
+(``hashlib.pbkdf2_hmac``).
 """
 
 import hashlib

@@ -1,9 +1,15 @@
 """Hash-then-sign with RSA over a SHA-256 digest.
 
 Signs a SHA-256 hash of a text message with an RSA private key and verifies
-such signatures with the matching public key. The hash is reduced modulo n so
-that signing-then-verifying round-trips correctly while remaining trivially
-falsifiable if the message is tampered with.
+such signatures with the matching public key. Hashing first means a message of
+any length can be signed, and changing one character of the message changes the
+digest and so invalidates the signature.
+
+Toy caveat: the demo modulus n = 3233 is tiny, so the 256-bit digest is reduced
+modulo n and only about 12 bits of it survive. Two random messages then collide
+with probability about 1/3233, which makes forgery easy. Real RSA moduli are
+2048+ bits, larger than the digest, and real schemes add randomised padding
+(RSA-PSS).
 """
 
 import hashlib

@@ -1,8 +1,15 @@
 """Step-by-step RSA key-parameter derivation for a worked example.
 
-Derives n = p*q, phi(n) = (p-1)*(q-1), verifies that d is the modular inverse
-of e modulo phi(n), and reports the public/private keys. Numeric values are
-also returned so the worked solution can be checked programmatically.
+Given primes p and q and a candidate key pair (e, d):
+
+1. n = p * q is the public modulus.
+2. phi(n) = (p - 1) * (q - 1) counts the integers coprime to n.
+3. d is a valid private exponent iff e * d ≡ 1 (mod phi(n)).
+4. The public key is (e, n); the private key is (d, n).
+
+Anyone who can factor n can recompute phi(n) and hence d, so RSA's security
+rests entirely on factoring being hard. With p = 3 and q = 11, it is not.
+``modular_inverse.py`` shows how d is actually found from e.
 """
 
 
@@ -59,35 +66,19 @@ def rsa_verbose_steps(p: int, q: int, e: int, d: int) -> tuple[str, dict[str, in
         ValueError: If p or q < 2, or e or d < 1.
     """
     params = rsa_key_params(p, q, e, d)
-    n = params["n"]
-    assert isinstance(n, int)
-    phi_n = params["phi_n"]
-    assert isinstance(phi_n, int)
-    inverse_check = params["inverse_check"]
-    assert isinstance(inverse_check, int)
+    n, phi_n = p * q, (p - 1) * (q - 1)
+    check = (e * d) % phi_n
+    verdict = "is" if params["is_inverse"] else "is NOT"
 
-    steps: list[str] = []
-    steps.append("(a) What is the value of n?")
-    steps.append(f"n = p * q = {p} * {q} = {n}\n")
-
-    steps.append("(b) What is F(n) ?")
-    steps.append(f"F(n) = (p - 1) * (q - 1) = {p - 1} * {q - 1} = {phi_n}\n")
-
-    steps.append(f"(c) Show that the value d = {d} is the modulo F(n) inverse of e.")
-    steps.append(
-        f"( e * d ) mod F(n) = ( {e} * {d} ) mod {phi_n} = {e * d} mod {phi_n} = {inverse_check}"
-    )
-    if params["is_inverse"]:
-        steps.append("=> d is the correct modular inverse of e\n")
-    else:
-        steps.append("=> d is NOT the correct modular inverse of e\n")
-
-    steps.append("(d) What is the corresponding public key for these values?")
-    steps.append(f"public key = {{ e, n }} = {{ {e}, {n} }}\n")
-
-    steps.append("(e) What is the corresponding private key for these values?")
-    steps.append(f"private key = {{ d, n }} = {{ {d}, {n} }}")
-
+    steps = [
+        f"1. Modulus:      n = p * q = {p} * {q} = {n}",
+        f"2. Totient:      phi(n) = (p - 1)(q - 1) = {p - 1} * {q - 1} = {phi_n}",
+        f"3. Check d:      (e * d) mod phi(n) = ({e} * {d}) mod {phi_n}"
+        f" = {e * d} mod {phi_n} = {check}",
+        f"                 => d {verdict} the modular inverse of e",
+        f"4. Public key:   (e, n) = ({e}, {n})",
+        f"   Private key:  (d, n) = ({d}, {n})",
+    ]
     return "\n".join(steps), params
 
 
@@ -119,7 +110,11 @@ def run_tests() -> None:
     except ValueError:
         pass
 
-    print("All RSA phi(n) tests passed.")
+    # Encrypt/decrypt with the derived keys to show they really work.
+    for message in range(33):
+        assert pow(pow(message, 7, 33), 3, 33) == message
+
+    print("All RSA key-derivation tests passed.")
 
 
 if __name__ == "__main__":
@@ -129,5 +124,9 @@ if __name__ == "__main__":
     D = 3
     steps_text, key_params = rsa_verbose_steps(P, Q, E, D)
     print(steps_text)
+    demo_message = 4
+    demo_cipher = pow(demo_message, E, P * Q)
+    print(f"\nEncrypt m = {demo_message}: c = m^e mod n = {demo_cipher}")
+    print(f"Decrypt:          m = c^d mod n = {pow(demo_cipher, D, P * Q)}")
     print()
     run_tests()

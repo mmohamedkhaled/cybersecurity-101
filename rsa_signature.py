@@ -1,8 +1,13 @@
-"""RSA digital signatures on small integer messages.
+"""RSA digital signatures on small integer messages ("textbook" RSA).
 
-Demonstrates RSA key generation, signing, and verification plus enumeration of
-valid public exponents e (coprime to phi(n)) for a given pair of primes. The
-modular inverse helper raises a clear error when no inverse exists.
+Signing is RSA run backwards: the signer computes s = m^d mod n with the
+private key, and anyone can check that s^e mod n gives back m using the public
+key. The module also lists every valid public exponent e (those coprime to
+phi(n)) for a pair of primes.
+
+Textbook signatures are forgeable: s1 * s2 mod n is a valid signature on
+m1 * m2 mod n. Real schemes sign a padded hash (RSA-PSS); see
+``rsa_hash_signature.py`` for the hash-then-sign idea.
 """
 
 import math
@@ -122,9 +127,10 @@ def run_tests() -> None:
         signature = rsa_sign(message, priv)
         assert rsa_verify(signature, pub) == message
 
-    signature_42 = rsa_sign(42, priv)
-    assert rsa_verify(rsa_sign(42, priv), pub) == 42
-    assert rsa_verify(signature_42, pub) == rsa_verify(rsa_sign(42, priv), pub)
+    # Multiplicative forgery: combine two signatures into a third, no key needed.
+    n = pub[1]
+    forged = (rsa_sign(6, priv) * rsa_sign(7, priv)) % n
+    assert rsa_verify(forged, pub) == 42
 
     es = valid_e_values(61, 53)
     assert len(es) > 0

@@ -1,9 +1,12 @@
 """Verbose modular exponentiation for RSA decryption.
 
-Shows the step-by-step reduction of base**exp mod mod using a small-chunk
-split of the exponent (exp = EXP_CHUNK * q + r) so that RSA decryption
-M = C**d mod n can be followed by hand. The numeric result is also returned
-alongside the human-readable steps so it can be asserted in tests.
+Shows the pencil-and-paper method for RSA decryption M = C**d mod n: split
+the exponent as d = 5q + r, so C**d = (C**5)**q * C**r, and reduce modulo n at
+every stage to keep the numbers small. The numeric result is returned alongside
+the human-readable steps so it can be asserted in tests.
+
+For the general algorithm that computers use, see
+``modular_exponentiation.py`` (square-and-multiply).
 """
 
 

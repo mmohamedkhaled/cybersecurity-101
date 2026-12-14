@@ -1,8 +1,19 @@
 """Generate and verify HMAC-SHA256 message authentication codes.
 
-A MAC proves both the integrity and the authenticity of a message by mixing a
-shared secret key into the hash. Verification uses :func:`hmac.compare_digest`
-to avoid timing side-channels.
+Library usage example: this file uses Python's :mod:`hmac` module rather than
+implementing HMAC, and the lesson is how to use it safely.
+
+A MAC proves both the integrity and the authenticity of a message: only someone
+holding the shared secret key can produce a tag that verifies. Two details
+matter in practice:
+
+* **Use HMAC, not ``sha256(key + message)``.** SHA-256 is vulnerable to length
+  extension: from ``sha256(key + m)`` an attacker can compute a valid tag for
+  ``m + padding + extra`` without knowing the key. HMAC's nested construction
+  ``H((K ^ opad) || H((K ^ ipad) || m))`` prevents that.
+* **Compare in constant time.** ``==`` stops at the first differing character,
+  so response timing leaks how much of a forged tag was right.
+  :func:`hmac.compare_digest` always takes the same time.
 """
 
 import hashlib
