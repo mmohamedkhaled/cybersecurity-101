@@ -4,7 +4,7 @@
 PYTHON := python3
 PIP    := $(PYTHON) -m pip
 
-.PHONY: help install lint typecheck check test all clean
+.PHONY: help install dev lint format typecheck check test all clean
 
 help:            ## Show this help.
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -31,7 +31,7 @@ test:            ## Run every module's built-in test suite.
 	@status=0; \
 	for f in *.py; do \
 	  printf "  %-30s " "$$f"; \
-	  if $(PYTHON) "$$f" >/dev/null 2>&1; then echo "OK"; else echo "FAIL"; status=1; fi; \
+	  if $(PYTHON) "$$f" </dev/null >/dev/null 2>&1; then echo "OK"; else echo "FAIL"; status=1; fi; \
 	done; \
 	test $$status -eq 0 && echo "All module suites passed."
 

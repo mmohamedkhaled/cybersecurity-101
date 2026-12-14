@@ -22,7 +22,7 @@ DEFAULT_NUM_HASHES = 6
 DEFAULT_DESIRED_FPR = 0.01
 
 
-def _bit_array(size: int):
+def _bit_array(size: int) -> "bitarray":
     """Return a zeroed bit array of length ``size``.
 
     Args:
@@ -112,43 +112,42 @@ def _random_word(length: int = 8) -> str:
 
 
 def run_tests() -> None:
+    """Check there are no false negatives and the false-positive rate is sane."""
     if not _DEPS_AVAILABLE:
-        print("Bloom filter tests skipped (missing dependency).")
+        print("Bloom filter tests skipped (missing dependency: mmh3/bitarray).")
         return
 
+    random.seed(0)
+    bloom = BloomFilter(100, DEFAULT_DESIRED_FPR, DEFAULT_NUM_HASHES)
+    inserted = [_random_word() for _ in range(100)]
+    for word in inserted:
+        bloom.add(word)
+    assert all(bloom.contains(word) for word in inserted)
+
+    missing = [_random_word() for _ in range(100)]
+    false_positives = sum(1 for word in missing if bloom.contains(word))
+    assert false_positives <= 10, "false-positive rate far above the 1% target"
+    assert bloom.m > 0
+    assert 0.0 < bloom.estimated_fpr() < 1.0
+
+    loose = BloomFilter(10, 0.99, 4)
+    assert loose.m >= 1
+    loose.add("x")
+    assert loose.contains("x")
+
     try:
-        bloom = BloomFilter(100, DEFAULT_DESIRED_FPR, DEFAULT_NUM_HASHES)
-        inserted = [_random_word() for _ in range(100)]
-        for word in inserted:
-            bloom.add(word)
-        assert all(bloom.contains(word) for word in inserted)
+        BloomFilter(-1, DEFAULT_DESIRED_FPR, DEFAULT_NUM_HASHES)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Expected ValueError for non-positive n_words")
 
-        missing = [_random_word() for _ in range(100)]
-        false_positives = sum(1 for word in missing if bloom.contains(word))
-        assert false_positives <= 100
-        assert bloom.m > 0
-        assert 0.0 < bloom.estimated_fpr() < 1.0
-
-        loose = BloomFilter(10, 0.99, 4)
-        assert loose.m >= 1
-        loose.add("x")
-        assert loose.contains("x")
-
-        try:
-            BloomFilter(-1, DEFAULT_DESIRED_FPR, DEFAULT_NUM_HASHES)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("Expected ValueError for non-positive n_words")
-
-        print("All Bloom filter tests passed.")
-    except ImportError:
-        print("Bloom filter tests skipped (missing dependency).")
+    print("All Bloom filter tests passed.")
 
 
 if __name__ == "__main__":
     if not _DEPS_AVAILABLE:
-        print("Bloom filter demo skipped (missing dependency).")
+        print("Bloom filter demo skipped (missing dependency: mmh3/bitarray).")
         print("Install 'mmh3' and 'bitarray' to run the simulation.")
         run_tests()
     else:

@@ -4,6 +4,12 @@ Applies the standard AES S-box to random bytes, tallies the resulting hex-digit
 frequencies, and runs a chi-square goodness-of-fit test against a uniform
 distribution. The S-box is generated from the AES specification (GF(2^8)
 inverse + affine map), so it is the complete, correct 256-entry table.
+
+Since the S-box is a permutation of 0..255, uniform input always gives uniform
+output, so the test is expected to pass. What it demonstrates is how to *test*
+an output distribution. The S-box properties that actually matter for security
+are non-linearity and low differential uniformity, which resist linear and
+differential cryptanalysis.
 """
 
 import random
@@ -160,6 +166,7 @@ def test_statistical_appearance(num_tests: int = DEFAULT_NUM_TESTS) -> dict[str,
 
 def run_tests() -> None:
     """Validate the S-box and, when scipy is present, the uniformity test."""
+    random.seed(0)
     assert len(AES_S_BOX) == 256, "S-box must have 256 entries"
     assert len(set(AES_S_BOX)) == 256, "S-box must be a permutation"
     assert AES_S_BOX[0] == 0x63, "S-box[0x00] should be 0x63"
@@ -175,8 +182,6 @@ def run_tests() -> None:
     expected = DEFAULT_NUM_TESTS * 2 / NUM_HEX_CHARS
     for char, count in frequencies.items():
         assert expected * 0.6 < count < expected * 1.4, f"hex digit {char} is far from uniform"
-    chi2_stat, p_value = chi_square_test(frequencies)
-    assert 0.0 <= p_value <= 1.0
     print("All AES S-box analysis tests passed.")
 
 

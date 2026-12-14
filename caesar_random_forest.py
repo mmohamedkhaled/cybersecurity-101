@@ -1,9 +1,17 @@
-"""Caesar-cipher shift recovery via a random-forest frequency classifier.
+"""Experiment: can a random forest learn to break a Caesar cipher?
 
-Pure-python Caesar encryption and letter-frequency helpers feed a scikit-learn
-RandomForestClassifier that predicts the shift key from ciphertext statistics.
-The scikit-learn training pipeline is imported lazily so the module imports
-cleanly even when scikit-learn is not installed.
+A scikit-learn ``RandomForestClassifier`` is trained to predict the shift from
+the 26 letter frequencies of a ciphertext. The training set is one sentence
+encrypted under random shifts.
+
+The result is a lesson in overfitting. On held-out ciphertexts of the *same*
+sentence the model scores ~100%, because it has memorised 25 frequency
+fingerprints. On sentences it has never seen it gets only about a quarter
+right. Compare ``caesar_frequency_attack.py``, which needs no training data and
+breaks all of those sentences by scoring each shift against English letter
+statistics.
+
+scikit-learn is imported lazily, so the module imports cleanly without it.
 """
 
 import random
@@ -17,6 +25,12 @@ TEST_SIZE = 0.2
 RANDOM_STATE = 42
 N_ESTIMATORS = 100
 EXAMPLE_TEXT = "This is a simple example text for Caesar cipher encryption."
+UNSEEN_TEXTS = (
+    "Attack at dawn before the enemy wakes up",
+    "Meet me near the old bridge tonight",
+    "The quick brown fox jumps over the lazy dog",
+    "Cryptography is the practice of secure communication",
+)
 
 
 def caesar_encrypt(text: str, shift: int) -> str:
@@ -51,7 +65,10 @@ def caesar_decrypt(ciphertext: str, shift: int) -> str:
 
 
 def generate_caesar_cipher_dataset(
-    text: str, max_shift: int = MAX_SHIFT, num_samples: int = NUM_SAMPLES
+    text: str,
+    max_shift: int = MAX_SHIFT,
+    num_samples: int = NUM_SAMPLES,
+    seed: int = RANDOM_STATE,
 ) -> list[tuple[str, int]]:
     """Build a dataset of ``(ciphertext, shift)`` pairs from a base text.
 
@@ -59,13 +76,15 @@ def generate_caesar_cipher_dataset(
         text: The base plaintext to repeatedly encrypt.
         max_shift: Inclusive upper bound for the random shift.
         num_samples: Number of ciphertext samples to generate.
+        seed: Seed for the random shifts, so runs are reproducible.
 
     Returns:
         A list of ``(encrypted_text, shift)`` tuples.
     """
     data: list[tuple[str, int]] = []
+    rng = random.Random(seed)
     for _ in range(num_samples):
-        shift = random.randint(1, max_shift)
+        shift = rng.randint(1, max_shift)
         encrypted_text = caesar_encrypt(text, shift)
         data.append((encrypted_text, shift))
     return data
@@ -105,14 +124,9 @@ def model_decrypt(ciphertext: str, model: Any) -> str:
 
 
 def run_tests() -> None:
-    """Validate the pure-python cipher helpers and run the sklearn demo.
+    """Check the cipher helpers, then train and evaluate the model.
 
-    Caesar round-trip and frequency helpers are always asserted. The
-    scikit-learn training demo is skipped gracefully when scikit-learn is
-    missing.
-
-    On success of every runnable check ``"All Caesar RandomForest tests passed."`` is
-    printed; otherwise a skip notice is printed for the missing dependency.
+    The scikit-learn part is skipped (with a notice) when it is not installed.
     """
     assert caesar_encrypt("abc", 0) == "abc"
     assert caesar_encrypt("xyz", 3) == "abc"
@@ -123,39 +137,48 @@ def run_tests() -> None:
     assert abs(sum(freqs) - 1.0) < 1e-9
     assert abs(freqs[0] - 0.75) < 1e-9
 
+    assert len(set(generate_caesar_cipher_dataset("abc", num_samples=50, seed=1))) > 1
+    assert generate_caesar_cipher_dataset("abc", seed=1) == generate_caesar_cipher_dataset(
+        "abc", seed=1
+    ), "dataset generation must be reproducible"
+
     try:
         from sklearn.ensemble import RandomForestClassifier
         from sklearn.metrics import accuracy_score
         from sklearn.model_selection import train_test_split
-
-        dataset = generate_caesar_cipher_dataset(
-            EXAMPLE_TEXT, max_shift=MAX_SHIFT, num_samples=NUM_SAMPLES
-        )
-
-        x = [extract_letter_frequencies(text) for text, _ in dataset]
-        y = [shift for _, shift in dataset]
-
-        x_train, x_test, y_train, y_test = train_test_split(
-            x, y, test_size=TEST_SIZE, random_state=RANDOM_STATE
-        )
-
-        model = RandomForestClassifier(
-            n_estimators=N_ESTIMATORS, random_state=RANDOM_STATE
-        )
-        model.fit(x_train, y_train)
-
-        y_pred = model.predict(x_test)
-        accuracy = accuracy_score(y_test, y_pred)
-        print(f"Model accuracy: {accuracy * 100:.2f}%")
-
-        test_shift = 7
-        encrypted_example = caesar_encrypt(EXAMPLE_TEXT, test_shift)
-        decrypted_example = model_decrypt(encrypted_example, model)
-        print(f"Encrypted Text: {encrypted_example}")
-        print(f"Model Decrypted Text: {decrypted_example}")
     except ImportError as exc:
         missing = getattr(exc, "name", None) or "sklearn"
         print(f"Caesar RandomForest tests skipped (missing dependency: {missing}).")
+        return
+
+    dataset = generate_caesar_cipher_dataset(
+        EXAMPLE_TEXT, max_shift=MAX_SHIFT, num_samples=NUM_SAMPLES
+    )
+
+    x = [extract_letter_frequencies(text) for text, _ in dataset]
+    y = [shift for _, shift in dataset]
+
+    x_train, x_test, y_train, y_test = train_test_split(
+        x, y, test_size=TEST_SIZE, random_state=RANDOM_STATE
+    )
+
+    model = RandomForestClassifier(
+        n_estimators=N_ESTIMATORS, random_state=RANDOM_STATE
+    )
+    model.fit(x_train, y_train)
+
+    seen_accuracy = accuracy_score(y_test, model.predict(x_test))
+    print(f"Accuracy on held-out ciphertexts of the training sentence: {seen_accuracy:.0%}")
+    assert seen_accuracy >= 0.9, "model should memorise the training sentence"
+
+    unseen = [(caesar_encrypt(t, s), s) for t in UNSEEN_TEXTS for s in range(1, MAX_SHIFT + 1)]
+    predictions = model.predict([extract_letter_frequencies(c) for c, _ in unseen])
+    unseen_accuracy = accuracy_score([s for _, s in unseen], predictions)
+    print(f"Accuracy on {len(UNSEEN_TEXTS)} sentences it never saw: {unseen_accuracy:.0%}")
+
+    encrypted_example = caesar_encrypt(UNSEEN_TEXTS[0], 7)
+    print(f"Encrypted (unseen sentence, shift 7): {encrypted_example}")
+    print(f"Model's decryption: {model_decrypt(encrypted_example, model)}")
 
     print("All Caesar RandomForest tests passed.")
 

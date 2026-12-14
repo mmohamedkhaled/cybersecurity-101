@@ -1,17 +1,36 @@
-"""RSA public/private key encryption and decryption round-trip.
+"""Real-world RSA: 2048-bit keys with OAEP padding, via ``cryptography``.
 
-Generates a fresh 2048-bit RSA key pair and uses OAEP (with SHA-256) to encrypt
-a message with the public key and recover it with the private key.
+Library usage example: RSA is worked by hand in the ``rsa_*.py`` files; this
+one shows the production version for contrast.
+
+The other RSA files in this repo use tiny primes and "textbook" RSA
+(``c = m^e mod n`` with no padding), which is deterministic and malleable.
+This file shows what production code does instead: generate a 2048-bit key
+pair and encrypt with OAEP (SHA-256), which randomises every ciphertext.
+Encrypting the same message twice gives different ciphertexts.
+
+RSA can only encrypt short messages (190 bytes for this key size); real systems
+use it to encrypt a random symmetric key, then encrypt the data with AES.
+
+Requires the ``cryptography`` package.
 """
 
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
+try:
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+    CRYPTOGRAPHY_AVAILABLE = True
+except ImportError:
+    CRYPTOGRAPHY_AVAILABLE = False
 
 PUBLIC_EXPONENT = 65537
 KEY_SIZE = 2048
 
 
-def build_oaep_padding() -> padding.OAEP:
+MAX_MESSAGE_BYTES = KEY_SIZE // 8 - 2 * 32 - 2  # OAEP overhead with SHA-256
+
+
+def build_oaep_padding() -> "padding.OAEP":
     """Return the OAEP padding object used for encryption and decryption.
 
     Returns:
@@ -24,7 +43,7 @@ def build_oaep_padding() -> padding.OAEP:
     )
 
 
-def generate_key_pair() -> tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]:
+def generate_key_pair() -> tuple["rsa.RSAPrivateKey", "rsa.RSAPublicKey"]:
     """Generate a fresh RSA key pair.
 
     Returns:
@@ -36,7 +55,7 @@ def generate_key_pair() -> tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]:
     return private_key, private_key.public_key()
 
 
-def encrypt_message(public_key: rsa.RSAPublicKey, message: bytes) -> bytes:
+def encrypt_message(public_key: "rsa.RSAPublicKey", message: bytes) -> bytes:
     """Encrypt ``message`` with ``public_key`` using OAEP+SHA-256.
 
     Args:
@@ -53,14 +72,13 @@ def encrypt_message(public_key: rsa.RSAPublicKey, message: bytes) -> bytes:
         raise ValueError("message must be bytes")
     if len(message) == 0:
         raise ValueError("message must not be empty")
-    max_len = (KEY_SIZE // 8) - 2 * hashes.SHA256.digest_size - 2
-    if len(message) > max_len:
+    if len(message) > MAX_MESSAGE_BYTES:
         raise ValueError("message too long for the configured RSA key size")
     return public_key.encrypt(message, build_oaep_padding())
 
 
 def decrypt_message(
-    private_key: rsa.RSAPrivateKey, ciphertext: bytes
+    private_key: "rsa.RSAPrivateKey", ciphertext: bytes
 ) -> bytes:
     """Decrypt ``ciphertext`` with ``private_key`` using OAEP+SHA-256.
 
@@ -75,12 +93,27 @@ def decrypt_message(
 
 
 def run_tests() -> None:
+    """Round-trip a message and check OAEP's randomised, length-limited output."""
+    if not CRYPTOGRAPHY_AVAILABLE:
+        print("RSA-OAEP tests skipped (missing dependency: cryptography).")
+        return
+
     private_key, public_key = generate_key_pair()
-    message = b"May Allah help us all"
+    message = b"Attack at dawn"
     ciphertext = encrypt_message(public_key, message)
     assert ciphertext != message
-    plaintext = decrypt_message(private_key, ciphertext)
-    assert plaintext == message
+    assert len(ciphertext) == KEY_SIZE // 8
+    assert decrypt_message(private_key, ciphertext) == message
+    # OAEP is randomised: the same message never encrypts the same way twice.
+    assert encrypt_message(public_key, message) != ciphertext
+
+    longest = b"A" * MAX_MESSAGE_BYTES
+    assert decrypt_message(private_key, encrypt_message(public_key, longest)) == longest
+    try:
+        encrypt_message(public_key, longest + b"A")
+        raise AssertionError("Expected ValueError for an over-long message")
+    except ValueError:
+        pass
 
     try:
         encrypt_message(public_key, "")  # type: ignore[arg-type]
@@ -93,9 +126,16 @@ def run_tests() -> None:
 
 
 if __name__ == "__main__":
-    private_key, public_key = generate_key_pair()
-    message = b"May Allah help us all"
-    ciphertext = encrypt_message(public_key, message)
-    plaintext = decrypt_message(private_key, ciphertext)
-    print(plaintext)
+    if CRYPTOGRAPHY_AVAILABLE:
+        demo_private, demo_public = generate_key_pair()
+        demo_message = b"Attack at dawn"
+        first = encrypt_message(demo_public, demo_message)
+        second = encrypt_message(demo_public, demo_message)
+        print(f"Message: {demo_message!r}")
+        print(f"Ciphertext #1 (first 16 bytes): {first[:16].hex()}...")
+        print(f"Ciphertext #2 (first 16 bytes): {second[:16].hex()}...")
+        print(f"Decrypted: {decrypt_message(demo_private, first)!r}")
+    else:
+        print("Demo skipped (missing dependency: cryptography).")
+    print()
     run_tests()

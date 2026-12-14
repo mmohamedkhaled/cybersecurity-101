@@ -1,11 +1,22 @@
-"""Password strength evaluator.
+"""Rule-based password strength checker.
 
-Scores a password from 0 to 6 based on length and character-class diversity and
-penalises entries found in a small list of common passwords. Pure-stdlib and
-side-effect free unless verbose feedback is requested.
+Scores a password from 0 to 6: one point each for length, lowercase, uppercase,
+digit, special character, and not appearing in a (tiny) list of common
+passwords.
+
+These rules are the classic "composition policy". Current guidance (NIST SP
+800-63B) has moved away from them: length and checking against large lists of
+breached passwords matter far more than character classes. ``P@ssw0rd!`` scores
+6/6 here yet is one of the first guesses any cracker tries. Treat the score as
+a starting point for discussion, not a security measure.
+
+Usage:
+    python3 password_strength.py              # score some sample passwords
+    python3 password_strength.py 'MyP@ss1'    # score your own
 """
 
 import re
+import sys
 
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_SCORE = 6
@@ -89,6 +100,8 @@ def run_tests() -> None:
 
     assert check_password("PASSWORD1!") == 5
     assert check_password("Ab1!") == 5
+    # The weakness of composition rules: a well-known password scores full marks.
+    assert check_password("P@ssw0rd!") == MAX_PASSWORD_SCORE
 
     try:
         check_password("")
@@ -100,11 +113,12 @@ def run_tests() -> None:
 
 
 if __name__ == "__main__":
-    try:
-        entered = input("Enter a password: ")
-        score = check_password(entered, verbose=True)
-        print(f"Password strength: {score}/{MAX_PASSWORD_SCORE}")
-    except (ValueError, EOFError):
-        print("(skipping interactive demo: empty input)")
-    print()
+    candidates = sys.argv[1:] or ["123456", "password", "sunshine2024", "P@ssw0rd!"]
+    for candidate in candidates:
+        print(f"{candidate!r}:")
+        try:
+            score = check_password(candidate, verbose=True)
+            print(f"  -> strength {score}/{MAX_PASSWORD_SCORE}\n")
+        except ValueError as exc:
+            print(f"  -> {exc}\n")
     run_tests()
