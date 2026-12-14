@@ -11,7 +11,7 @@
 pycryptodome>=4.2.0         # aes_cbc.py, aes_ecb_pattern_leak.py
 
 # --- RSA with OAEP padding ----------------------------------------------------
-cryptography>=50.0.2        # rsa_encrypt_decrypt.py
+cryptography>=51.0.1        # rsa_encrypt_decrypt.py
 
 # --- S-box statistics & ECB visualisation -------------------------------------
 scipy>=1.15.3               # aes_sbox_analysis.py      (chi-square test)
