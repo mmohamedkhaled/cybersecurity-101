@@ -8,7 +8,7 @@
 # Install selectively:   pip install pycryptodome cryptography
 
 # --- AES ----------------------------------------------------------------------
-pycryptodome>=4.2.0         # aes_cbc.py, aes_ecb_pattern_leak.py
+pycryptodome>=4.7.0         # aes_cbc.py, aes_ecb_pattern_leak.py
 
 # --- RSA with OAEP padding ----------------------------------------------------
 cryptography>=50.0.2        # rsa_encrypt_decrypt.py
